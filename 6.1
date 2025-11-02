@@ -1,0 +1,81 @@
+const express = require("express");
+const app = express();
+
+// --------------------
+// MIDDLEWARE #1: Logging
+// --------------------
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  next();
+});
+
+// --------------------
+// MIDDLEWARE #2: Bearer Token Authentication
+// --------------------
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers["authorization"];
+
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ message: "Missing or invalid Authorization header" });
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  // Example fixed token (you can change this)
+  if (token !== "my-secret-token") {
+    return res.status(403).json({ message: "Invalid Token" });
+  }
+
+  next();
+}
+
+// --------------------
+// ROUTE: Serve HTML UI
+// --------------------
+app.get("/", (req, res) => {
+  res.send(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Bearer Token Auth Example</title>
+    </head>
+    <body>
+      <h2>Secure API Access</h2>
+
+      <label>Enter Token:</label>
+      <input type="text" id="tokenInput" placeholder="Bearer Token">
+      <button onclick="accessSecureAPI()">Send Request</button>
+
+      <p id="output"></p>
+
+      <script>
+        async function accessSecureAPI() {
+          const token = document.getElementById("tokenInput").value;
+
+          const response = await fetch("/secure", {
+            method: "GET",
+            headers: { "Authorization": "Bearer " + token }
+          });
+
+          const result = await response.json();
+          document.getElementById("output").innerText = JSON.stringify(result);
+        }
+      </script>
+    </body>
+    </html>
+  `);
+});
+
+// --------------------
+// PROTECTED ROUTE
+// --------------------
+app.get("/secure", authenticateToken, (req, res) => {
+  res.json({ message: "You accessed protected data successfully ✅" });
+});
+
+// --------------------
+// START SERVER
+// --------------------
+app.listen(3000, () => {
+  console.log("Server running → http://localhost:3000");
+});
